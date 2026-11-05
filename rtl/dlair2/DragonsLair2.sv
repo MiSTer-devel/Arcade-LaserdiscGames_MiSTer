@@ -88,8 +88,11 @@ module DragonsLair2
     output               dbg_halt,
 
     // ---- shared chip pool (Arcade-LaserdiscGames.sv) ----
-    output chip_pool_pkg::mcl86eu_i_t mcl86eu_0_i,
-    input  chip_pool_pkg::mcl86eu_o_t mcl86eu_0_o,
+    // DIAG-REVERT-2026-11-04: original two ports below, uncomment to restore
+    // output chip_pool_pkg::mcl86eu_i_t mcl86eu_0_i,
+    // input  chip_pool_pkg::mcl86eu_o_t mcl86eu_0_o,
+    output chip_pool_pkg::mcl86_i_t   mcl86_0_i,     // DIAG-REVERT-2026-11-04: new, delete on revert (x86sv 8088)
+    input  chip_pool_pkg::mcl86_o_t   mcl86_0_o,     // DIAG-REVERT-2026-11-04: new, delete on revert
     output chip_pool_pkg::jt49_i_t    jt49_0_i,
     input  chip_pool_pkg::jt49_o_t    jt49_0_o
 );
@@ -102,79 +105,82 @@ module DragonsLair2
         if (!reset_n) begin clkdiv <= 2'd0; cpu_clk <= 1'b0; end
         // DIAG-REVERT-2026-10-15: original below (10 MHz bus clock), uncomment to restore
         // else if (clkdiv == 2'd3) begin clkdiv <= 2'd0; cpu_clk <= ~cpu_clk; end
-        else if (clkdiv == 2'd1) begin clkdiv <= 2'd0; cpu_clk <= ~cpu_clk; end   // DIAG: 20 MHz bus, EU timing stays 10 MHz
+        // DIAG-REVERT-2026-11-04: MCL86 speed-up line below, uncomment to restore (and delete the 10 MHz line after it)
+        // else if (clkdiv == 2'd1) begin clkdiv <= 2'd0; cpu_clk <= ~cpu_clk; end   // DIAG: 20 MHz bus, EU timing stays 10 MHz
+        else if (clkdiv == 2'd3) begin clkdiv <= 2'd0; cpu_clk <= ~cpu_clk; end   // DIAG-REVERT-2026-11-04: new, delete on revert. x86sv is cycle-exact: real 10 MHz (XTAL 30 MHz / 3)
         else clkdiv <= clkdiv + 2'd1;
     end
 
-    //--------------------------------------------------- MCL86 ---------------
-    wire [15:0] eu_biu_command, eu_biu_dataout, eu_register_r3;
-    wire        eu_prefix_lock, eu_flag_i;
-    wire        biu_done, biu_clk_counter_zero, biu_nmi_caught, biu_nmi_debounce, biu_intr;
-    wire  [1:0] biu_segment;
-    wire  [7:0] pfq_top_byte;
-    wire        pfq_empty;
-    wire [15:0] pfq_addr_out;
-    wire [15:0] biu_es, biu_ss, biu_cs, biu_ds, biu_rm, biu_reg, biu_ret;
-
-    wire        ad_oe, lock_n, s6_3_mux;
-    wire [19:0] ad_out;
-    wire  [7:0] ad_in;
-    wire  [2:0] s2_s0;
-    wire        ready_in;
-
-    // DIAG-REVERT-2026-10-15: original was "biu_max BIU (" with no parameters
-    // DIAG: 8 core clocks per 8088 clock (10 MHz) vs the microcode's 100/4.77 = 20.96: x391>>10 = 0.3818.
-    // DIAG-REVERT-2026-10-15: previous line below, uncomment to restore
-    // biu_max #(.CYC_MUL(391), .CYC_SHIFT(10)) BIU (
-    // biu_max #(.CYC_MUL(391), .CYC_SHIFT(10), .FAST_BUS(1)) BIU (
-    biu_max #(.CYC_MUL(391), .CYC_SHIFT(10), .FAST_BUS(2)) BIU (   // DIAG: 4-clock T-states (20 MHz bus) so the bus never limits the EU, as in Daphne
-
-        .CORE_CLK_INT(core_clk),
-        .CLK(cpu_clk), .RESET_INT(~reset_n), .READY_IN(ready_in),
-        .NMI(1'b0), .INTR(cpu_intr),
-        .LOCK_n(lock_n), .AD_OE(ad_oe), .AD_OUT(ad_out), .AD_IN(ad_in),
-        .S6_3_MUX(s6_3_mux), .S2_S0_OUT(s2_s0),
-        .EU_BIU_COMMAND(eu_biu_command), .EU_BIU_DATAOUT(eu_biu_dataout),
-        .EU_REGISTER_R3(eu_register_r3), .EU_PREFIX_LOCK(eu_prefix_lock),
-        .BIU_DONE(biu_done), .BIU_CLK_COUNTER_ZERO(biu_clk_counter_zero),
-        .BIU_SEGMENT(biu_segment), .BIU_NMI_CAUGHT(biu_nmi_caught),
-        .BIU_NMI_DEBOUNCE(biu_nmi_debounce), .BIU_INTR(biu_intr),
-        .PFQ_TOP_BYTE(pfq_top_byte), .PFQ_EMPTY(pfq_empty), .PFQ_ADDR_OUT(pfq_addr_out),
-        .BIU_REGISTER_ES(biu_es), .BIU_REGISTER_SS(biu_ss), .BIU_REGISTER_CS(biu_cs),
-        .BIU_REGISTER_DS(biu_ds), .BIU_REGISTER_RM(biu_rm), .BIU_REGISTER_REG(biu_reg),
-        .BIU_RETURN_DATA(biu_ret)
-    );
-
-    // BIU_CLK_COUNTER_ZERO is wired to the real counter, NOT tied to 1 as the
-    // author's Lattice example does -- that tie-off is what disables the
-    // microcode's instruction timing.
-    // The shared 8088 execution unit (mcl86eu_0); the bus unit above stays on the board.
-    // DIAG-REVERT-2026-10-16: pooled-EU hookup commented out below -- DL2 AND Mach 3 both dead on HW
-    // after the chip-pool refactor; this restores a private EU per board (pre-refactor arrangement).
-    // assign mcl86eu_0_i.reset_n = reset_n;
-    // assign mcl86eu_0_i.biu_done = biu_done;  assign mcl86eu_0_i.biu_clk_counter_zero = biu_clk_counter_zero;
-    // assign mcl86eu_0_i.biu_nmi_caught = biu_nmi_caught;  assign mcl86eu_0_i.biu_intr = biu_intr;
-    // assign mcl86eu_0_i.pfq_top_byte = pfq_top_byte;  assign mcl86eu_0_i.pfq_empty = pfq_empty;
-    // assign mcl86eu_0_i.pfq_addr_out = pfq_addr_out;
-    // assign mcl86eu_0_i.biu_es = biu_es;  assign mcl86eu_0_i.biu_ss = biu_ss;  assign mcl86eu_0_i.biu_cs = biu_cs;
-    // assign mcl86eu_0_i.biu_ds = biu_ds;  assign mcl86eu_0_i.biu_rm = biu_rm;  assign mcl86eu_0_i.biu_reg = biu_reg;
-    // assign mcl86eu_0_i.biu_ret = biu_ret;
-    // assign eu_biu_command = mcl86eu_0_o.eu_biu_command;  assign eu_biu_dataout = mcl86eu_0_o.eu_biu_dataout;
-    // assign eu_register_r3 = mcl86eu_0_o.eu_register_r3;  assign eu_prefix_lock = mcl86eu_0_o.eu_prefix_lock;
-    // assign eu_flag_i = mcl86eu_0_o.eu_flag_i;  assign biu_nmi_debounce = mcl86eu_0_o.biu_nmi_debounce;
-    // DIAG: private execution unit, same connections the pool made.
-    assign mcl86eu_0_i = '0;
-    mcl86_eu_core EU (
-        .CORE_CLK_INT(core_clk), .RESET_INT(~reset_n), .TEST_N_INT(1'b1),
-        .EU_BIU_COMMAND(eu_biu_command), .EU_BIU_DATAOUT(eu_biu_dataout),
-        .EU_REGISTER_R3(eu_register_r3), .EU_PREFIX_LOCK(eu_prefix_lock), .EU_FLAG_I(eu_flag_i),
-        .BIU_DONE(biu_done), .BIU_CLK_COUNTER_ZERO(biu_clk_counter_zero),
-        .BIU_NMI_CAUGHT(biu_nmi_caught), .BIU_NMI_DEBOUNCE(biu_nmi_debounce), .BIU_INTR(biu_intr),
-        .PFQ_TOP_BYTE(pfq_top_byte), .PFQ_EMPTY(pfq_empty), .PFQ_ADDR_OUT(pfq_addr_out),
-        .BIU_REGISTER_ES(biu_es), .BIU_REGISTER_SS(biu_ss), .BIU_REGISTER_CS(biu_cs),
-        .BIU_REGISTER_DS(biu_ds), .BIU_REGISTER_RM(biu_rm), .BIU_REGISTER_REG(biu_reg),
-        .BIU_RETURN_DATA(biu_ret)
-    );
+    // DIAG-REVERT-2026-11-04: MCL86 (biu_max + private mcl86_eu_core) replaced by the pooled x86sv 8088; original block below
+//     //--------------------------------------------------- MCL86 ---------------
+//     wire [15:0] eu_biu_command, eu_biu_dataout, eu_register_r3;
+//     wire        eu_prefix_lock, eu_flag_i;
+//     wire        biu_done, biu_clk_counter_zero, biu_nmi_caught, biu_nmi_debounce, biu_intr;
+//     wire  [1:0] biu_segment;
+//     wire  [7:0] pfq_top_byte;
+//     wire        pfq_empty;
+//     wire [15:0] pfq_addr_out;
+//     wire [15:0] biu_es, biu_ss, biu_cs, biu_ds, biu_rm, biu_reg, biu_ret;
+//
+//     wire        ad_oe, lock_n, s6_3_mux;
+//     wire [19:0] ad_out;
+//     wire  [7:0] ad_in;
+//     wire  [2:0] s2_s0;
+//     wire        ready_in;
+//
+//     // DIAG-REVERT-2026-10-15: original was "biu_max BIU (" with no parameters
+//     // DIAG: 8 core clocks per 8088 clock (10 MHz) vs the microcode's 100/4.77 = 20.96: x391>>10 = 0.3818.
+//     // DIAG-REVERT-2026-10-15: previous line below, uncomment to restore
+//     // biu_max #(.CYC_MUL(391), .CYC_SHIFT(10)) BIU (
+//     // biu_max #(.CYC_MUL(391), .CYC_SHIFT(10), .FAST_BUS(1)) BIU (
+//     biu_max #(.CYC_MUL(391), .CYC_SHIFT(10), .FAST_BUS(2)) BIU (   // DIAG: 4-clock T-states (20 MHz bus) so the bus never limits the EU, as in Daphne
+//
+//         .CORE_CLK_INT(core_clk),
+//         .CLK(cpu_clk), .RESET_INT(~reset_n), .READY_IN(ready_in),
+//         .NMI(1'b0), .INTR(cpu_intr),
+//         .LOCK_n(lock_n), .AD_OE(ad_oe), .AD_OUT(ad_out), .AD_IN(ad_in),
+//         .S6_3_MUX(s6_3_mux), .S2_S0_OUT(s2_s0),
+//         .EU_BIU_COMMAND(eu_biu_command), .EU_BIU_DATAOUT(eu_biu_dataout),
+//         .EU_REGISTER_R3(eu_register_r3), .EU_PREFIX_LOCK(eu_prefix_lock),
+//         .BIU_DONE(biu_done), .BIU_CLK_COUNTER_ZERO(biu_clk_counter_zero),
+//         .BIU_SEGMENT(biu_segment), .BIU_NMI_CAUGHT(biu_nmi_caught),
+//         .BIU_NMI_DEBOUNCE(biu_nmi_debounce), .BIU_INTR(biu_intr),
+//         .PFQ_TOP_BYTE(pfq_top_byte), .PFQ_EMPTY(pfq_empty), .PFQ_ADDR_OUT(pfq_addr_out),
+//         .BIU_REGISTER_ES(biu_es), .BIU_REGISTER_SS(biu_ss), .BIU_REGISTER_CS(biu_cs),
+//         .BIU_REGISTER_DS(biu_ds), .BIU_REGISTER_RM(biu_rm), .BIU_REGISTER_REG(biu_reg),
+//         .BIU_RETURN_DATA(biu_ret)
+//     );
+//
+//     // BIU_CLK_COUNTER_ZERO is wired to the real counter, NOT tied to 1 as the
+//     // author's Lattice example does -- that tie-off is what disables the
+//     // microcode's instruction timing.
+//     // The shared 8088 execution unit (mcl86eu_0); the bus unit above stays on the board.
+//     // DIAG-REVERT-2026-10-16: pooled-EU hookup commented out below -- DL2 AND Mach 3 both dead on HW
+//     // after the chip-pool refactor; this restores a private EU per board (pre-refactor arrangement).
+//     // assign mcl86eu_0_i.reset_n = reset_n;
+//     // assign mcl86eu_0_i.biu_done = biu_done;  assign mcl86eu_0_i.biu_clk_counter_zero = biu_clk_counter_zero;
+//     // assign mcl86eu_0_i.biu_nmi_caught = biu_nmi_caught;  assign mcl86eu_0_i.biu_intr = biu_intr;
+//     // assign mcl86eu_0_i.pfq_top_byte = pfq_top_byte;  assign mcl86eu_0_i.pfq_empty = pfq_empty;
+//     // assign mcl86eu_0_i.pfq_addr_out = pfq_addr_out;
+//     // assign mcl86eu_0_i.biu_es = biu_es;  assign mcl86eu_0_i.biu_ss = biu_ss;  assign mcl86eu_0_i.biu_cs = biu_cs;
+//     // assign mcl86eu_0_i.biu_ds = biu_ds;  assign mcl86eu_0_i.biu_rm = biu_rm;  assign mcl86eu_0_i.biu_reg = biu_reg;
+//     // assign mcl86eu_0_i.biu_ret = biu_ret;
+//     // assign eu_biu_command = mcl86eu_0_o.eu_biu_command;  assign eu_biu_dataout = mcl86eu_0_o.eu_biu_dataout;
+//     // assign eu_register_r3 = mcl86eu_0_o.eu_register_r3;  assign eu_prefix_lock = mcl86eu_0_o.eu_prefix_lock;
+//     // assign eu_flag_i = mcl86eu_0_o.eu_flag_i;  assign biu_nmi_debounce = mcl86eu_0_o.biu_nmi_debounce;
+//     // DIAG: private execution unit, same connections the pool made.
+//     assign mcl86eu_0_i = '0;
+//     mcl86_eu_core EU (
+//         .CORE_CLK_INT(core_clk), .RESET_INT(~reset_n), .TEST_N_INT(1'b1),
+//         .EU_BIU_COMMAND(eu_biu_command), .EU_BIU_DATAOUT(eu_biu_dataout),
+//         .EU_REGISTER_R3(eu_register_r3), .EU_PREFIX_LOCK(eu_prefix_lock), .EU_FLAG_I(eu_flag_i),
+//         .BIU_DONE(biu_done), .BIU_CLK_COUNTER_ZERO(biu_clk_counter_zero),
+//         .BIU_NMI_CAUGHT(biu_nmi_caught), .BIU_NMI_DEBOUNCE(biu_nmi_debounce), .BIU_INTR(biu_intr),
+//         .PFQ_TOP_BYTE(pfq_top_byte), .PFQ_EMPTY(pfq_empty), .PFQ_ADDR_OUT(pfq_addr_out),
+//         .BIU_REGISTER_ES(biu_es), .BIU_REGISTER_SS(biu_ss), .BIU_REGISTER_CS(biu_cs),
+//         .BIU_REGISTER_DS(biu_ds), .BIU_REGISTER_RM(biu_rm), .BIU_REGISTER_REG(biu_reg),
+//         .BIU_RETURN_DATA(biu_ret)
+//     );
 
     //--------------------------------------------------- bus glue ------------
     wire        req;
@@ -184,19 +190,33 @@ module DragonsLair2
     reg   [7:0] req_rdata;
     reg         req_ack;
 
-    dl2_bus BUSGLUE (
-        .clk(core_clk), .reset_n(reset_n),
-        .s2_s0(s2_s0), .s6_3_mux(s6_3_mux), .ad_out(ad_out),
-        .ad_in(ad_in), .ready_in(ready_in),
-        .req(req), .req_type(req_type), .req_addr(req_addr), .req_wdata(req_wdata),
-        .req_rdata(req_rdata), .req_ack(req_ack)
-    );
+    // DIAG-REVERT-2026-11-04: dl2_bus bus glue replaced by x86sv_mcl86 (same req / ack contract, HALT + INTA requested like reads); original below
+//     dl2_bus BUSGLUE (
+//         .clk(core_clk), .reset_n(reset_n),
+//         .s2_s0(s2_s0), .s6_3_mux(s6_3_mux), .ad_out(ad_out),
+//         .ad_in(ad_in), .ready_in(ready_in),
+//         .req(req), .req_type(req_type), .req_addr(req_addr), .req_wdata(req_wdata),
+//         .req_rdata(req_rdata), .req_ack(req_ack)
+//     );
+    // DIAG-REVERT-2026-11-04: new, delete on revert. The pooled 8088 (mcl86_0, x86sv_mcl86): cpu_clk pin clock, INTR from the PIC.
+    assign mcl86_0_i.reset     = ~reset_n;
+    assign mcl86_0_i.cpu_clk   = cpu_clk;
+    assign mcl86_0_i.nmi       = 1'b0;
+    assign mcl86_0_i.req_rdata = req_rdata;
+    assign mcl86_0_i.req_ack   = req_ack;
+    assign req       = mcl86_0_o.req;
+    assign req_type  = mcl86_0_o.req_type;
+    assign req_addr  = mcl86_0_o.req_addr;
+    assign req_wdata = mcl86_0_o.req_wdata;
 
     assign dbg_addr = req_addr;
     assign dbg_type = req_type;
-    assign dbg_halt = (s2_s0 == 3'b011);
+    // DIAG-REVERT-2026-11-04: original below, uncomment to restore
+    // assign dbg_halt = (s2_s0 == 3'b011);
+    assign dbg_halt = req & (req_type == 3'b011);   // DIAG-REVERT-2026-11-04: new, delete on revert
 
     wire cpu_intr;
+    assign mcl86_0_i.intr = cpu_intr;   // DIAG-REVERT-2026-11-04: new, delete on revert (8088 INTR from the PIC)
     wire is_inta  = (req_type == 3'b000);
     wire is_code  = (req_type == 3'b100);
     wire is_memrd = (req_type == 3'b101) | is_code;

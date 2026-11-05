@@ -27,17 +27,9 @@
     <num_buttons>2</num_buttons>
     <buttons names="Hand,Foot,-,-,Coin,Start 1P,Start 2P,Pause" default="A,B,Select,Start,R,L"/>
 
-    <!-- Same PCB as Cliff Hanger (MAME stern/cliffhgr.cpp runs goaltogo on the
-         cliffhgr machine config; the factory schematic set covers both games).
-         Five switch bytes = MAME BANK0..BANK4, read through port 0x62 with the
-         bank selected by port 0x60.  BANK0 is not DIPs on the real board: it is
-         the two service pushbuttons on the CPU PCB.  BANK2 and BANK4 are
-         identical to Cliff Hanger; BANK1 and BANK3 are Goal To Go's own. -->
     <switches default="FF,FF,FF,1F,FF">
-        <!-- BANK0 (byte 0) -->
         <dip bits="6"     name="Service 2 (SW2)"     ids="On,Off"/>
         <dip bits="7"     name="Service 1 (SW1)"     ids="On,Off"/>
-        <!-- BANK1 (byte 1) -->
         <dip bits="8"     name="Allow Continue"      ids="On,Off"/>
         <dip bits="9"     name="Single Coin Continue" ids="On,Off"/>
         <dip bits="10"    name="Unknown (E11:3)"     ids="On,Off"/>
@@ -46,10 +38,8 @@
         <dip bits="13"    name="Action/Stick Hints"  ids="On,Off"/>
         <dip bits="14"    name="Max. Game Time Timer" ids="On,Off"/>
         <dip bits="15"    name="Should Have Hint"    ids="On,Off"/>
-        <!-- BANK2 (byte 2) -->
         <dip bits="16,17" name="Coin A"              ids="4 Coins/1 Credit,3 Coins/1 Credit,2 Coins/1 Credit,1 Coin/1 Credit"/>
         <dip bits="20,21" name="Coin B"              ids="4 Coins/1 Credit,3 Coins/1 Credit,2 Coins/1 Credit,1 Coin/1 Credit"/>
-        <!-- BANK3 (byte 3) -->
         <dip bits="24"    name="Service Index"       ids="On,Off"/>
         <dip bits="25"    name="Switch Test"         ids="On,Off"/>
         <dip bits="26"    name="Free Play"           ids="On,Off"/>
@@ -58,7 +48,6 @@
         <dip bits="29"    name="Demo Sounds"         ids="On,Off"/>
         <dip bits="30"    name="Display Score During Game" ids="On,Off"/>
         <dip bits="31"    name="Display Diagram Before Play" ids="On,Off"/>
-        <!-- BANK4 (byte 4) -->
         <dip bits="32,35" name="Move Difficulty"     ids="15 (Hardest),14,13,12,11,10,9,8,7,6,5,4,3,2,1,0 (Easiest)"/>
         <dip bits="36"    name="Unknown (H11:5)"     ids="On,Off"/>
         <dip bits="37"    name="Unknown (H11:6)"     ids="On,Off"/>
@@ -66,13 +55,12 @@
         <dip bits="39"    name="Unknown (H11:8)"     ids="On,Off"/>
     </switches>
 
-    <!-- GAME-ID byte 0: 05 = Goal To Go (runs the Cliff Hanger board). -->
-    <!-- POST-SEEK-FRAMES byte 1: extra film ticks before seek commits. 0=instant, 5≈208ms. -->
+    <!-- Index 1: Config -->
     <rom index="1">
         <part>05 03</part>
     </rom>
 
-    <!-- Index 0: Main Z80 program ROMs, 5x 8KB @ 0x0000-0x9FFF (MAME stern/cliffhgr.cpp). -->
+    <!-- Index 0: ROM -->
     <rom index="0" md5="none" zip="goaltogo.zip">
         <part crc="d8efddea" name="gtg.rm0"/>
         <part crc="69953d38" name="gtg.rm1"/>

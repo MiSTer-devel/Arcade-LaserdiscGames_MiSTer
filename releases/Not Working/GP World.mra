@@ -27,13 +27,9 @@
     <num_buttons>4</num_buttons>
     <buttons names="Gas,Brake,Gear,Test,Coin,Start 1P,Start 2P,Pause" default="A,B,X,Y,Select,Start,R,L"/>
 
-    <!-- DSW1 at port 0x82, DSW2 at port 0x83. Values from MAME sega/gpworld.cpp;
-         defaults are MAME's (DSW1 FF, DSW2 EF = demo sounds on). -->
     <switches default="FF,EF">
-        <!-- DSW1 (byte 0) -->
         <dip bits="0,3"   name="Coin B" ids="1C/1C (again),2C/3C,4C/5C,5C/6C,4C/3C,6C/4C,2C/3C (again),4C/1C,3C/1C,2C/1C,1C/6C,1C/5C,1C/4C,1C/3C,1C/2C,1C/1C"/>
         <dip bits="4,7"   name="Coin A" ids="1C/1C (again),2C/3C,4C/5C,5C/6C,4C/3C,6C/4C,2C/3C (again),4C/1C,3C/1C,2C/1C,1C/6C,1C/5C,1C/4C,1C/3C,1C/2C,1C/1C"/>
-        <!-- DSW2 (byte 1) -->
         <dip bits="8"     name="Steering Difficulty" ids="Hard,Medium"/>
         <dip bits="9"     name="Rank to Advance"     ids="Third,Fourth"/>
         <dip bits="10"    name="Unknown SW2:7"       ids="On,Off"/>
@@ -43,15 +39,12 @@
         <dip bits="15"    name="Start Year"          ids="1985,1984"/>
     </switches>
 
-    <!-- GAME-ID byte 0: 0A = GP World. -->
-    <!-- POST-SEEK-FRAMES byte 1: extra film ticks before seek commits. -->
+    <!-- Index 1: Config -->
     <rom index="1">
         <part>0A 03</part>
     </rom>
 
-    <!-- Index 0, packed to match rtl/gpworld/GPWorld.sv:
-         0x00000 Z80 program (48K), 0x0C000 tile generator (4K),
-         0x10000 sprites = MAME gfx2 (per 64K bank: plane 0 then plane 1), loaded into DDR. -->
+    <!-- Index 0: ROM -->
     <rom index="0" md5="none" zip="gpworld.zip">
         <part crc="70e42574" name="GPW_6162A.BIN"/>
         <part crc="49539e46" name="GPW_6163.BIN"/>
@@ -72,7 +65,7 @@
         <part repeat="0x4000">00</part>
     </rom>
 
-    <!-- Index 5: Pioneer LD-V1000 player firmware (the player's own Z80 ROM). Without it the core uses the HLE. -->
+    <!-- Index 5: ROM -->
     <rom index="5" md5="none" zip="ldv1000.zip">
         <part crc="31ec4687" name="z03_1001_vyw-053_v1-0.bin"/>
     </rom>
