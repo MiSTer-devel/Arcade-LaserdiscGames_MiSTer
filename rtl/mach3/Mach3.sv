@@ -89,11 +89,8 @@ module Mach3
     output               dbg_halt,
 
     // ---- shared chip pool (Arcade-LaserdiscGames.sv) ----
-    // DIAG-REVERT-2026-11-04: original two ports below, uncomment to restore
-    // output chip_pool_pkg::mcl86eu_i_t mcl86eu_0_i,
-    // input  chip_pool_pkg::mcl86eu_o_t mcl86eu_0_o,
-    output chip_pool_pkg::mcl86_i_t   mcl86_0_i,     // DIAG-REVERT-2026-11-04: new, delete on revert (x86sv 8088)
-    input  chip_pool_pkg::mcl86_o_t   mcl86_0_o,     // DIAG-REVERT-2026-11-04: new, delete on revert
+    output chip_pool_pkg::mcl86_i_t   mcl86_0_i,   // 8088 (x86sv, pooled)
+    input  chip_pool_pkg::mcl86_o_t   mcl86_0_o,
     output chip_pool_pkg::ram_i_t     ram0_i,      // work RAM
     input  chip_pool_pkg::ram_o_t     ram0_o,
     output chip_pool_pkg::ram_i_t     ram1_i,      // tile RAM
@@ -113,77 +110,11 @@ module Mach3
         else clkdiv <= clkdiv + 3'd1;
     end
 
-    // DIAG-REVERT-2026-11-04: MCL86 (biu_max + private mcl86_eu_core) replaced by the pooled x86sv 8088; original block below
-//     //--------------------------------------------------- MCL86 ---------------
-//     wire [15:0] eu_biu_command, eu_biu_dataout, eu_register_r3;
-//     wire        eu_prefix_lock, eu_flag_i;
-//     wire        biu_done, biu_clk_counter_zero, biu_nmi_caught, biu_nmi_debounce, biu_intr;
-//     wire  [1:0] biu_segment;
-//     wire  [7:0] pfq_top_byte;
-//     wire        pfq_empty;
-//     wire [15:0] pfq_addr_out;
-//     wire [15:0] biu_es, biu_ss, biu_cs, biu_ds, biu_rm, biu_reg, biu_ret;
-//     wire        ad_oe, lock_n, s6_3_mux;
-//     wire [19:0] ad_out;
-//     wire  [7:0] ad_in;
-//     wire  [2:0] s2_s0;
-//     wire        ready_in;
-//
-// (DIAG-REVERT-2026-11-04: the five lines below stay LIVE -- the watchdog counts vblanks with nmi_pulse; leave them on revert)
     // VBLANK is the only interrupt source on this board and it drives NMI, not
-    // INTR. DL2 ties this input low, so it is exercised here for the first time.
+    // INTR. nmi_pulse = its rising edge, counted by the watchdog.
     reg  vblank_q;
     wire nmi_pulse = vblank & ~vblank_q;
     always @(posedge core_clk) vblank_q <= vblank;
-//
-//     // DIAG-REVERT-2026-10-16: 10-15 scaling disabled below -- 10-14 rbf boots, later black (HW).
-//     // DIAG-REVERT-2026-10-15: original was "biu_max BIU (" with no parameters
-//     // DIAG: 16 core clocks per 8088 clock (5 MHz) vs the microcode's 100/4.77 = 20.96: x781>>10 = 0.7627.
-//     // biu_max #(.CYC_MUL(781), .CYC_SHIFT(10)) BIU (
-//     biu_max BIU (   // DIAG-REVERT-2026-10-16: original restored (defaults = unscaled)
-//         .CORE_CLK_INT(core_clk),
-//         .CLK(cpu_clk), .RESET_INT(~reset_n), .READY_IN(ready_in),
-//         .NMI(nmi_pulse), .INTR(1'b0),
-//         .LOCK_n(lock_n), .AD_OE(ad_oe), .AD_OUT(ad_out), .AD_IN(ad_in),
-//         .S6_3_MUX(s6_3_mux), .S2_S0_OUT(s2_s0),
-//         .EU_BIU_COMMAND(eu_biu_command), .EU_BIU_DATAOUT(eu_biu_dataout),
-//         .EU_REGISTER_R3(eu_register_r3), .EU_PREFIX_LOCK(eu_prefix_lock),
-//         .BIU_DONE(biu_done), .BIU_CLK_COUNTER_ZERO(biu_clk_counter_zero),
-//         .BIU_SEGMENT(biu_segment), .BIU_NMI_CAUGHT(biu_nmi_caught),
-//         .BIU_NMI_DEBOUNCE(biu_nmi_debounce), .BIU_INTR(biu_intr),
-//         .PFQ_TOP_BYTE(pfq_top_byte), .PFQ_EMPTY(pfq_empty), .PFQ_ADDR_OUT(pfq_addr_out),
-//         .BIU_REGISTER_ES(biu_es), .BIU_REGISTER_SS(biu_ss), .BIU_REGISTER_CS(biu_cs),
-//         .BIU_REGISTER_DS(biu_ds), .BIU_REGISTER_RM(biu_rm), .BIU_REGISTER_REG(biu_reg),
-//         .BIU_RETURN_DATA(biu_ret)
-//     );
-//
-//     // The shared 8088 execution unit (mcl86eu_0); the bus unit above stays on the board.
-//     // DIAG-REVERT-2026-10-16: pooled-EU hookup commented out below -- DL2 AND Mach 3 both dead on HW
-//     // after the chip-pool refactor; this restores a private EU per board (pre-refactor arrangement).
-//     // assign mcl86eu_0_i.reset_n = reset_n;
-//     // assign mcl86eu_0_i.biu_done = biu_done;  assign mcl86eu_0_i.biu_clk_counter_zero = biu_clk_counter_zero;
-//     // assign mcl86eu_0_i.biu_nmi_caught = biu_nmi_caught;  assign mcl86eu_0_i.biu_intr = biu_intr;
-//     // assign mcl86eu_0_i.pfq_top_byte = pfq_top_byte;  assign mcl86eu_0_i.pfq_empty = pfq_empty;
-//     // assign mcl86eu_0_i.pfq_addr_out = pfq_addr_out;
-//     // assign mcl86eu_0_i.biu_es = biu_es;  assign mcl86eu_0_i.biu_ss = biu_ss;  assign mcl86eu_0_i.biu_cs = biu_cs;
-//     // assign mcl86eu_0_i.biu_ds = biu_ds;  assign mcl86eu_0_i.biu_rm = biu_rm;  assign mcl86eu_0_i.biu_reg = biu_reg;
-//     // assign mcl86eu_0_i.biu_ret = biu_ret;
-//     // assign eu_biu_command = mcl86eu_0_o.eu_biu_command;  assign eu_biu_dataout = mcl86eu_0_o.eu_biu_dataout;
-//     // assign eu_register_r3 = mcl86eu_0_o.eu_register_r3;  assign eu_prefix_lock = mcl86eu_0_o.eu_prefix_lock;
-//     // assign eu_flag_i = mcl86eu_0_o.eu_flag_i;  assign biu_nmi_debounce = mcl86eu_0_o.biu_nmi_debounce;
-//     // DIAG: private execution unit, same connections the pool made.
-//     assign mcl86eu_0_i = '0;
-//     mcl86_eu_core EU (
-//         .CORE_CLK_INT(core_clk), .RESET_INT(~reset_n), .TEST_N_INT(1'b1),
-//         .EU_BIU_COMMAND(eu_biu_command), .EU_BIU_DATAOUT(eu_biu_dataout),
-//         .EU_REGISTER_R3(eu_register_r3), .EU_PREFIX_LOCK(eu_prefix_lock), .EU_FLAG_I(eu_flag_i),
-//         .BIU_DONE(biu_done), .BIU_CLK_COUNTER_ZERO(biu_clk_counter_zero),
-//         .BIU_NMI_CAUGHT(biu_nmi_caught), .BIU_NMI_DEBOUNCE(biu_nmi_debounce), .BIU_INTR(biu_intr),
-//         .PFQ_TOP_BYTE(pfq_top_byte), .PFQ_EMPTY(pfq_empty), .PFQ_ADDR_OUT(pfq_addr_out),
-//         .BIU_REGISTER_ES(biu_es), .BIU_REGISTER_SS(biu_ss), .BIU_REGISTER_CS(biu_cs),
-//         .BIU_REGISTER_DS(biu_ds), .BIU_REGISTER_RM(biu_rm), .BIU_REGISTER_REG(biu_reg),
-//         .BIU_RETURN_DATA(biu_ret)
-//     );
 
     //--------------------------------------------------- bus glue ------------
     wire        req;
@@ -193,18 +124,8 @@ module Mach3
     reg   [7:0] req_rdata;
     reg         req_ack;
 
-    // Shared with the DL2 board: this decodes the 8088 S2-S0 status lines and is
-    // board-independent.
-    // DIAG-REVERT-2026-11-04: dl2_bus bus glue replaced by x86sv_mcl86 (same req / ack contract, HALT + INTA requested like reads); original below
-//     dl2_bus BUSGLUE (
-//         .clk(core_clk), .reset_n(reset_n),
-//         .s2_s0(s2_s0), .s6_3_mux(s6_3_mux), .ad_out(ad_out),
-//         .ad_in(ad_in), .ready_in(ready_in),
-//         .req(req), .req_type(req_type), .req_addr(req_addr), .req_wdata(req_wdata),
-//         .req_rdata(req_rdata), .req_ack(req_ack)
-//     );
-    // DIAG-REVERT-2026-11-04: new, delete on revert. The pooled 8088 (mcl86_0, x86sv_mcl86): cpu_clk pin clock. NMI = the VBLANK level
-    // (x86sv latches the NMI edge on its ce, so the 1-clock nmi_pulse MCL86 took would be missed 15 times in 16).
+    // The pooled 8088 (mcl86_0, x86sv_mcl86, request / acknowledge bus): cpu_clk pin clock. NMI = the VBLANK level
+    // (schematic: VBLANK to pin 17); the 8088 latches the NMI edge on its ce, so a 1-clk pulse would be missed.
     assign mcl86_0_i.reset     = ~reset_n;
     assign mcl86_0_i.cpu_clk   = cpu_clk;
     assign mcl86_0_i.nmi       = vblank;
@@ -218,9 +139,7 @@ module Mach3
 
     assign dbg_addr = req_addr;
     assign dbg_type = req_type;
-    // DIAG-REVERT-2026-11-04: original below, uncomment to restore
-    // assign dbg_halt = (s2_s0 == 3'b011);
-    assign dbg_halt = req & (req_type == 3'b011);   // DIAG-REVERT-2026-11-04: new, delete on revert
+    assign dbg_halt = req & (req_type == 3'b011);
 
     wire is_code  = (req_type == 3'b100);
     wire is_memrd = (req_type == 3'b101) | is_code;

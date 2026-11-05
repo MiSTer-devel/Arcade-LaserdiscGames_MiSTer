@@ -304,10 +304,7 @@ localparam [31:0] CORE_CLK_HZ = 32'd80_000_000;   // single source of truth for 
 
 // Deliberately frequency-agnostic: CORE_CLK_HZ is the one place the number appears.
 wire CLK_CORE;                  // the core clock: CORE_CLK_HZ (80 MHz), = DDRAM_CLK = CLK_VIDEO
-wire CLK_100M;                  // PLL outclk_1, 100 MHz. Was an unused 10 MHz Kangaroo leftover;
-                                // retargeted for MCL86's CORE_CLK_INT, which the MCL86 datasheet
-                                // says must be 100 MHz for its timing to track a real 8088.
-                                // VCO stays at 800 MHz; only the C1 divider changed (80 -> 8).
+wire CLK_100M;                  // PLL outclk_1, 100 MHz (VCO 800 MHz, C1 = 8). Currently unused.
 wire locked;
 
 // DIAG-REVERT-2026-10-15: original block below
@@ -808,52 +805,9 @@ chip_pool_pkg::z80w_o_t z80w_0_o;
 assign z80w_0_i = brd[BRD_AST] ? as_z80w_0_i : brd[BRD_GPW] ? gp_z80w_0_i : brd[BRD_SDQ] ? sd_z80w_0_i :
                   brd[BRD_CLIFF] ? cl_z80w_0_i : dl_z80w_0_i;
 
-// DIAG-REVERT-2026-11-04: T80 VHDL z80w_0 replaced by t80sv; original block below, uncomment to restore
-// wire [15:0] z80w_0_a;
-// wire  [7:0] z80w_0_do;
-// wire        z80w_0_m1_n, z80w_0_mreq_n, z80w_0_iorq_n, z80w_0_rd_n, z80w_0_wr_n, z80w_0_rfsh_n;
-//
-// T80s #(.Mode(0), .T2Write(1), .IOWait(1)) z80w_0
-// (
-//     .RESET_n(game_run), .CLK(CLK_CORE), .CEN(z80w_0_i.ce), .WAIT_n(z80w_0_i.wait_n), .INT_n(z80w_0_i.int_n),
-//     .NMI_n(z80w_0_i.nmi_n), .BUSRQ_n(1'b1),
-//     .M1_n(z80w_0_m1_n), .MREQ_n(z80w_0_mreq_n), .IORQ_n(z80w_0_iorq_n), .RD_n(z80w_0_rd_n), .WR_n(z80w_0_wr_n),
-//     .RFSH_n(z80w_0_rfsh_n), .HALT_n(), .BUSAK_n(), .A(z80w_0_a), .DI(z80w_0_i.di), .DO(z80w_0_do)
-// );
-//
-// assign z80w_0_o.a = z80w_0_a;           assign z80w_0_o.dout = z80w_0_do;
-// assign z80w_0_o.m1_n = z80w_0_m1_n;     assign z80w_0_o.mreq_n = z80w_0_mreq_n; assign z80w_0_o.iorq_n = z80w_0_iorq_n;
-// assign z80w_0_o.rd_n = z80w_0_rd_n;     assign z80w_0_o.wr_n = z80w_0_wr_n;     assign z80w_0_o.rfsh_n = z80w_0_rfsh_n;
-// DIAG-REVERT-2026-11-04: new, delete on revert. Same settings as the T80s above (Mode 0, T2Write 1, IOWait 1).
+// Z80 (t80sv): Mode 0, T2Write 1, IOWait 1
 t80sv_z80w #(.MODE(0), .T2WRITE(1), .IOWAIT(1)) z80w_0 (.clk(CLK_CORE), .reset_n(game_run), .i(z80w_0_i), .o(z80w_0_o));
 
-// DIAG-REVERT-2026-11-04: MCL86 pooled-EU slot (undriven since 10-16) replaced by the x86sv 8088; original block below
-// // mcl86eu_0: Dragon's Lair II, M.A.C.H. 3 / Cobra Command / Us vs Them (each board keeps its own biu_max)
-// chip_pool_pkg::mcl86eu_i_t d2_mcl86eu_0_i, m3_mcl86eu_0_i, mcl86eu_0_i;
-// chip_pool_pkg::mcl86eu_o_t mcl86eu_0_o;
-// assign mcl86eu_0_i = brd[BRD_MACH3] ? m3_mcl86eu_0_i : d2_mcl86eu_0_i;
-//
-// wire [15:0] mcl86eu_0_cmd, mcl86eu_0_dout, mcl86eu_0_r3;
-// wire        mcl86eu_0_lock, mcl86eu_0_flag_i, mcl86eu_0_nmi_deb;
-//
-// mcl86_eu_core mcl86eu_0
-// (
-//     .CORE_CLK_INT(CLK_CORE), .RESET_INT(~mcl86eu_0_i.reset_n), .TEST_N_INT(1'b1),
-//     .EU_BIU_COMMAND(mcl86eu_0_cmd), .EU_BIU_DATAOUT(mcl86eu_0_dout),
-//     .EU_REGISTER_R3(mcl86eu_0_r3), .EU_PREFIX_LOCK(mcl86eu_0_lock), .EU_FLAG_I(mcl86eu_0_flag_i),
-//     .BIU_DONE(mcl86eu_0_i.biu_done), .BIU_CLK_COUNTER_ZERO(mcl86eu_0_i.biu_clk_counter_zero),
-//     .BIU_NMI_CAUGHT(mcl86eu_0_i.biu_nmi_caught), .BIU_NMI_DEBOUNCE(mcl86eu_0_nmi_deb),
-//     .BIU_INTR(mcl86eu_0_i.biu_intr),
-//     .PFQ_TOP_BYTE(mcl86eu_0_i.pfq_top_byte), .PFQ_EMPTY(mcl86eu_0_i.pfq_empty), .PFQ_ADDR_OUT(mcl86eu_0_i.pfq_addr_out),
-//     .BIU_REGISTER_ES(mcl86eu_0_i.biu_es), .BIU_REGISTER_SS(mcl86eu_0_i.biu_ss), .BIU_REGISTER_CS(mcl86eu_0_i.biu_cs),
-//     .BIU_REGISTER_DS(mcl86eu_0_i.biu_ds), .BIU_REGISTER_RM(mcl86eu_0_i.biu_rm), .BIU_REGISTER_REG(mcl86eu_0_i.biu_reg),
-//     .BIU_RETURN_DATA(mcl86eu_0_i.biu_ret)
-// );
-//
-// assign mcl86eu_0_o.eu_biu_command = mcl86eu_0_cmd;   assign mcl86eu_0_o.eu_biu_dataout = mcl86eu_0_dout;
-// assign mcl86eu_0_o.eu_register_r3 = mcl86eu_0_r3;    assign mcl86eu_0_o.eu_prefix_lock = mcl86eu_0_lock;
-// assign mcl86eu_0_o.eu_flag_i = mcl86eu_0_flag_i;     assign mcl86eu_0_o.biu_nmi_debounce = mcl86eu_0_nmi_deb;
-// DIAG-REVERT-2026-11-04: new, delete on revert.
 // mcl86_0: the 8088 (x86sv, request / acknowledge bus): Dragon's Lair II (10 MHz), M.A.C.H. 3 / Cobra Command /
 // Us vs Them (5 MHz). Each board drives its own cpu_clk pin clock; the wrapper takes ce from its rising edge.
 chip_pool_pkg::mcl86_i_t d2_mcl86_0_i, m3_mcl86_0_i, mcl86_0_i;
@@ -993,21 +947,7 @@ ldp_top #(.CLK_HZ(CORE_CLK_HZ), .LDV_ROM_INDEX(8'd5), .LDV_FILM_PHASE(4'd2), .LD
 );
 
 // z80_1: the LD-V1000's own Z80 (player firmware), driven by ldp_0 only.
-// DIAG-REVERT-2026-11-04: T80 VHDL z80_1 replaced by t80sv; original block below, uncomment to restore
-// wire [15:0] z80_1_a;
-// wire  [7:0] z80_1_do;
-// wire        z80_1_m1_n, z80_1_mreq_n, z80_1_iorq_n, z80_1_rd_n, z80_1_wr_n, z80_1_rfsh_n;
-// T80s #(.Mode(0), .T2Write(1), .IOWait(1)) z80_1
-// (
-//     .RESET_n(z80_1_rst_n & game_run), .CLK(CLK_CORE), .CEN(z80_1_i.ce), .WAIT_n(1'b1), .INT_n(z80_1_i.int_n),
-//     .NMI_n(z80_1_i.nmi_n), .BUSRQ_n(1'b1),
-//     .M1_n(z80_1_m1_n), .MREQ_n(z80_1_mreq_n), .IORQ_n(z80_1_iorq_n), .RD_n(z80_1_rd_n), .WR_n(z80_1_wr_n),
-//     .RFSH_n(z80_1_rfsh_n), .HALT_n(), .BUSAK_n(), .A(z80_1_a), .DI(z80_1_i.di), .DO(z80_1_do)
-// );
-// assign z80_1_o.a = z80_1_a;             assign z80_1_o.dout = z80_1_do;
-// assign z80_1_o.m1_n = z80_1_m1_n;       assign z80_1_o.mreq_n = z80_1_mreq_n;  assign z80_1_o.iorq_n = z80_1_iorq_n;
-// assign z80_1_o.rd_n = z80_1_rd_n;       assign z80_1_o.wr_n = z80_1_wr_n;      assign z80_1_o.rfsh_n = z80_1_rfsh_n;
-// DIAG-REVERT-2026-11-04: new, delete on revert. Same settings as the T80s above (WAIT_n / BUSRQ_n inactive).
+// Z80 (t80sv): Mode 0, T2Write 1, IOWait 1; WAIT_n / BUSRQ_n inactive
 t80sv_z80 #(.MODE(0), .T2WRITE(1), .IOWAIT(1)) z80_1 (.clk(CLK_CORE), .reset_n(z80_1_rst_n & game_run), .i(z80_1_i), .o(z80_1_o));
 
 assign ldp_0_o.status = ldp_0_status;          assign ldp_0_o.status_strobe = ldp_0_sstb;
@@ -1379,9 +1319,7 @@ DragonsLair2 #(.CLK_HZ(CORE_CLK_HZ)) dl2_inst
 	.dbg_addr(), .dbg_type(), .dbg_halt(),
 
 	// shared chip pool
-	// DIAG-REVERT-2026-11-04: original below, uncomment to restore
-	// .mcl86eu_0_i(d2_mcl86eu_0_i), .mcl86eu_0_o(mcl86eu_0_o), .jt49_0_i(d2_jt49_0_i), .jt49_0_o(jt49_0_o)
-	.mcl86_0_i(d2_mcl86_0_i), .mcl86_0_o(mcl86_0_o), .jt49_0_i(d2_jt49_0_i), .jt49_0_o(jt49_0_o)   // DIAG-REVERT-2026-11-04: new, delete on revert
+	.mcl86_0_i(d2_mcl86_0_i), .mcl86_0_o(mcl86_0_o), .jt49_0_i(d2_jt49_0_i), .jt49_0_o(jt49_0_o)
 );
 
 // DIAG-REVERT-2026-10-15: original block below (DL2's main RAM in DDR)
@@ -1532,9 +1470,7 @@ Mach3 #(.CLK_HZ(CORE_CLK_HZ)) mach3_inst
     .dbg_addr(), .dbg_type(), .dbg_halt(),
 
 	// shared chip pool
-    // DIAG-REVERT-2026-11-04: original below, uncomment to restore
-    // .mcl86eu_0_i(m3_mcl86eu_0_i), .mcl86eu_0_o(mcl86eu_0_o),
-    .mcl86_0_i(m3_mcl86_0_i), .mcl86_0_o(mcl86_0_o),   // DIAG-REVERT-2026-11-04: new, delete on revert
+    .mcl86_0_i(m3_mcl86_0_i), .mcl86_0_o(mcl86_0_o),
     .ram0_i(m3_ram0_i), .ram0_o(ram0_o), .ram1_i(m3_ram1_i), .ram1_o(ram1_o),
     .ram2_i(m3_ram2_i), .ram2_o(ram2_o), .ram3_i(m3_ram3_i), .ram3_o(ram3_o)
 );

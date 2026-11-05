@@ -46,22 +46,14 @@ set_global_assignment -name VERILOG_FILE rtl/sound/jt89/hdl/jt89_noise.v
 set_global_assignment -name VERILOG_FILE rtl/sound/jt89/hdl/jt89_tone.v
 set_global_assignment -name VERILOG_FILE rtl/sound/jt89/hdl/jt89_vol.v
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/video/text_overlay.sv
-set_global_assignment -name SYSTEMVERILOG_FILE rtl/dlair2/dl2_bus.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/dlair2/dl2_eeprom.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/dlair2/ddram_byte_port.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/dlair2/DragonsLair2.sv
-# DIAG-REVERT-2026-11-04: MCL86 replaced by x86sv; original lines below, uncomment to restore
-# set_global_assignment -name SYSTEMVERILOG_FILE rtl/cpu/MCL86/EU4Kx32.sv
-# set_global_assignment -name VERILOG_FILE rtl/cpu/MCL86/Core/biu_max.v
-# set_global_assignment -name VERILOG_FILE rtl/cpu/MCL86/Core/eu.v
-# CPU - 8088 (x86sv, Rodimus_Chips_MiSTer)   DIAG-REVERT-2026-11-04: new, delete on revert
+# CPU - 8088 (x86sv)
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/x86sv/x86sv_all.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/x86sv/x86sv_fleet.sv
 
 # CPU - Z80
-# DIAG-REVERT-2026-11-04: T80 VHDL replaced by t80sv; original line below, uncomment to restore
-# set_global_assignment -name QIP_FILE rtl/cpu/T80/T80.qip
-# t80sv (Rodimus_Chips_MiSTer)   DIAG-REVERT-2026-11-04: new, delete on revert
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/t80sv/t80sv_all.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/t80sv/t80sv_fleet.sv
 
