@@ -40,11 +40,8 @@ set_global_assignment -name VERILOG_FILE rtl/sound/sc02/sc02_rom.v
 set_global_assignment -name VERILOG_FILE rtl/sound/sc02/sc02_excite.v
 set_global_assignment -name VERILOG_FILE rtl/sound/sc02/sc02_filter.v
 
-set_global_assignment -name VERILOG_FILE rtl/sound/jt89/hdl/jt89.v
-set_global_assignment -name VERILOG_FILE rtl/sound/jt89/hdl/jt89_mixer.v
-set_global_assignment -name VERILOG_FILE rtl/sound/jt89/hdl/jt89_noise.v
-set_global_assignment -name VERILOG_FILE rtl/sound/jt89/hdl/jt89_tone.v
-set_global_assignment -name VERILOG_FILE rtl/sound/jt89/hdl/jt89_vol.v
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/sn76489sv/sn76489sv.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/dc_block/dc_block.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/video/text_overlay.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/dlair2/dl2_eeprom.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/dlair2/ddram_byte_port.sv
@@ -58,7 +55,8 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/t80sv/t80sv_all.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/t80sv/t80sv_fleet.sv
 
 # Audio - AY-3-8910A
-set_global_assignment -name QIP_FILE rtl/sound/v_sound.qip
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/ay8910sv/ay8910sv.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/rodimus/ay8910sv/ay8910sv_fleet.sv
 
 # MCU - T400
 set_global_assignment -name VHDL_FILE rtl/cpu/t400/rtl/vhdl/t400_pack-p.vhd
@@ -86,7 +84,7 @@ set_global_assignment -name VHDL_FILE rtl/cpu/t400/rtl/tech/cyclone/t400_por.vhd
 set_global_assignment -name VERILOG_FILE rtl/pause.v
 
 set_global_assignment -name VHDL_FILE rtl/ram_rom/dpram_dc.vhd
-set_global_assignment -name SYSTEMVERILOG_FILE rtl/ram_rom/rom_loader.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/dispatcher/rom_loader.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/ram_rom/ddram.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/ram_rom/sdram.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/ram_rom/sdram_phase_cal.sv

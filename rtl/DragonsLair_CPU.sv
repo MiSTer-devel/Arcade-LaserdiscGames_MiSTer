@@ -118,8 +118,8 @@ module DragonsLair_CPU
     input  chip_pool_pkg::z80w_o_t z80w_0_o,
     output chip_pool_pkg::ldp_i_t  ldp_0_i,
     input  chip_pool_pkg::ldp_o_t  ldp_0_o,
-    output chip_pool_pkg::ay_i_t   ay_0_i,
-    input  chip_pool_pkg::ay_o_t   ay_0_o,
+    output chip_pool_pkg::ay8910_i_t ay_0_i,
+    input  chip_pool_pkg::ay8910_o_t ay_0_o,
     output chip_pool_pkg::ram_i_t  ram0_i,      // work RAM
     input  chip_pool_pkg::ram_o_t  ram0_o,
     output chip_pool_pkg::t400_i_t t400_0_i,    // Thayer's COP421
@@ -330,28 +330,29 @@ assign workram_D     = ram0_o.a_q;
 // Driven directly from the main Z80:
 //   0xE010 address_w -> {bdir,bc1} = 2'b11 (latch register address)
 //   0xE000 data_w    -> {bdir,bc1} = 2'b10 (write data)
-//   0xC000 data_r    -> read dout (bdir/bc1 idle; jt49 dout tracks reg)
+//   0xC000 data_r    -> read dout (bdir/bc1 idle; dout = the selected register, R14 / R15 = the DSW pins)
 // Ports A/B are inputs = DSW1/DSW2.
 wire ay_bdir = cs_ay_data_w | cs_ay_addr_w;
 wire ay_bc1  = cs_ay_addr_w;
 
-wire [7:0] ay_A, ay_B, ay_C;
-
 // The shared AY (ay_0).
+assign ay_0_i.rst    = ~reset;
 assign ay_0_i.ce     = cen_2m;
+assign ay_0_i.sel    = 1'b1;
 assign ay_0_i.bdir   = ay_bdir;
+assign ay_0_i.bc2    = 1'b1;
 assign ay_0_i.bc1    = ay_bc1;
 assign ay_0_i.din    = cpu_Dout;
 assign ay_0_i.ioa_in = dsw[7:0];
 assign ay_0_i.iob_in = dsw[15:8];
+assign ay_0_i.ym = 1'b0;
 assign ay_dout = ay_0_o.dout;
-assign ay_A    = ay_0_o.a;
-assign ay_B    = ay_0_o.b;
-assign ay_C    = ay_0_o.c;
 
-// Mix three unsigned 8-bit channels -> signed 16-bit (as in the Kangaroo copy).
-wire [9:0] ay_sum = {2'b00, ay_A} + {2'b00, ay_B} + {2'b00, ay_C};
-wire signed [15:0] ay_signed = {1'b0, ay_sum, 5'd0} - 16'sd12288;
+// AY mix: 32768 = full scale, -12288 with every channel off.  Lifted by the off level to 0 .. 49152, so that
+// ay_ac / 2 has the same full scale as the board's earlier {A+B+C, 5'd0} and the -12288 silence level the
+// top-level beep volume chain expects is unchanged.
+wire        [15:0] ay_ac     = 16'(ay_0_o.mix + 18'sd12288);
+wire signed [15:0] ay_signed = $signed({1'b0, ay_ac[15:1]}) - 16'sd12288;
 
 //----------------------------------------------------- SSI-263 speech ---------------------------------------------------------//
 // Thayer's Quest only.  Real formant synthesiser (rtl/sound/sc02, Ian's core):
@@ -396,7 +397,7 @@ sc02_core #(.ROMFILE("rtl/sound/sc02/sc02_phoneme_rom.bin")) u_ssi263 (
 // Ace keep the un-halved AY path exactly as they have it today.
 wire signed [16:0] tq_snd_sum = {ay_signed[15], ay_signed} + {ssi_pcm[15], ssi_pcm};
 // Space Ace's beeps run at 2x (its Normal = the shared Beep Volume's Max), saturating.  Same -12288 bias.
-wire        [16:0] ay_sa_ac  = {1'b0, ay_sum, 6'd0};                       // 0 .. 48960
+wire        [16:0] ay_sa_ac  = {1'b0, ay_ac};                               // 0 .. 49152
 wire        [16:0] ay_sa_sub = ay_sa_ac - 17'd12288;
 wire signed [15:0] ay_sa     = (ay_sa_ac > 17'd45055) ? 16'sd32767 : ay_sa_sub[15:0];
 // 2026-10-18: Space Ace boost added.  Original:

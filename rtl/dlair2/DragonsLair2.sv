@@ -81,8 +81,8 @@ module DragonsLair2
     // ---- shared chip pool (Arcade-LaserdiscGames.sv) ----
     output chip_pool_pkg::mcl86_i_t   mcl86_0_i,   // 8088 (x86sv, pooled)
     input  chip_pool_pkg::mcl86_o_t   mcl86_0_o,
-    output chip_pool_pkg::jt49_i_t    jt49_0_i,
-    input  chip_pool_pkg::jt49_o_t    jt49_0_o
+    output chip_pool_pkg::ay8910_i_t  ay_0_i,
+    input  chip_pool_pkg::ay8910_o_t  ay_0_o
 );
     //--------------------------------------------------- 8088 pin clock ------
     // CLK = core_clk / 8 = 10 MHz, 50% duty (4 high, 4 low).
@@ -314,12 +314,11 @@ module DragonsLair2
     // Arcade-LaserdiscGames.sv). A square wave centred on zero makes silence a
     // DC offset at anything above Normal.
     //
-    // A second jt49 here rather than sharing DL's: that one lives inside
-    // DragonsLair_CPU.sv, which is held in reset under DL2, so sharing it would
-    // mean restructuring the sound path of a HW-confirmed working game.
+    // The AY is the pooled ay_0, shared with the Dragon's Lair / Space Ace /
+    // Thayer's board, which is held in reset while DL2 runs.
     //
-    // Tone period from the PIT divisor. jt49 at 2 MHz with sel=1 was MEASURED at
-    // f = 125000/TP (TP=100 -> 1250.0 Hz), and the PIT tone is 1193182/divisor,
+    // Tone period from the PIT divisor. The AY at 2 MHz gives f = 2 MHz / (16 x TP)
+    // = 125000/TP (TP=100 -> 1250.0 Hz), and the PIT tone is 1193182/divisor,
     // so TP = divisor * 125000/1193182 = divisor * 6866 >> 16 (0.004% error).
     reg  [5:0] ay_cdiv;
     wire       cen_2m = (ay_cdiv == 6'd0);
@@ -331,20 +330,21 @@ module DragonsLair2
 
     reg  [15:0] ay_last_div;
     reg         ay_last_gate;
-    reg   [3:0] ay_seq, ay_addr;
+    reg   [3:0] ay_seq;
     reg   [7:0] ay_din;
-    reg         ay_cs_n, ay_wr_n;
+    reg         ay_bdir, ay_bc1;
 
-    // jt49 latches on the RISING edge of (!cs_n && !wr_n), so each register write
-    // needs an idle cycle between it and the next -- hence the odd/even sequence.
+    // Each register write is two bus codes, one clk each: latch the address
+    // ({bdir,bc1} = 11, din = register) then write the data (10). The chip carries
+    // out an access when the code changes away from it.
     always @(posedge core_clk) begin
         if (!reset_n) begin
-            ay_cdiv <= 6'd0; ay_seq <= 4'd0; ay_addr <= 4'd0; ay_din <= 8'd0;
-            ay_cs_n <= 1'b1; ay_wr_n <= 1'b1;
+            ay_cdiv <= 6'd0; ay_seq <= 4'd0; ay_din <= 8'd0;
+            ay_bdir <= 1'b0; ay_bc1 <= 1'b0;
             ay_last_div <= 16'd0; ay_last_gate <= 1'b0;
         end else begin
             ay_cdiv <= (ay_cdiv == 6'd39) ? 6'd0 : ay_cdiv + 6'd1;
-            ay_cs_n <= 1'b1; ay_wr_n <= 1'b1;
+            ay_bdir <= 1'b0; ay_bc1 <= 1'b0;
             if (ay_seq == 4'd0) begin
                 if (pit2_div != ay_last_div || spk_gate != ay_last_gate) begin
                     ay_last_div  <= pit2_div;
@@ -352,37 +352,42 @@ module DragonsLair2
                     ay_seq       <= 4'd1;
                 end
             end else begin
+                ay_bdir <= 1'b1; ay_bc1 <= ay_seq[0];       // odd = latch, even = write
                 case (ay_seq)
-                    4'd1: begin ay_addr <= 4'd0; ay_din <= ay_tp[7:0];
-                                ay_cs_n <= 1'b0; ay_wr_n <= 1'b0; end
-                    4'd3: begin ay_addr <= 4'd1; ay_din <= {4'd0, ay_tp[11:8]};
-                                ay_cs_n <= 1'b0; ay_wr_n <= 1'b0; end
-                    4'd5: begin ay_addr <= 4'd7; ay_din <= 8'h3E;   // tone A only
-                                ay_cs_n <= 1'b0; ay_wr_n <= 1'b0; end
-                    4'd7: begin ay_addr <= 4'd8;                    // channel A level
-                                ay_din <= ay_last_gate ? 8'h0F : 8'h00;
-                                ay_cs_n <= 1'b0; ay_wr_n <= 1'b0; end
-                    default: ;
+                    4'd1: ay_din <= 8'd0;                       // tone A period, fine
+                    4'd2: ay_din <= ay_tp[7:0];
+                    4'd3: ay_din <= 8'd1;                       // tone A period, coarse
+                    4'd4: ay_din <= {4'd0, ay_tp[11:8]};
+                    4'd5: ay_din <= 8'd7;                       // mixer
+                    4'd6: ay_din <= 8'h3E;                      // tone A only
+                    4'd7: ay_din <= 8'd8;                       // channel A level
+                    default: ay_din <= ay_last_gate ? 8'h0F : 8'h00;
                 endcase
                 ay_seq <= (ay_seq == 4'd8) ? 4'd0 : ay_seq + 4'd1;
             end
         end
     end
 
-    wire [7:0] ay_A, ay_B, ay_C;
-    // The shared beep AY register core (jt49_0, COMP 3'b010 = DL's ay_chip).
-    assign jt49_0_i.rst_n = reset_n;  assign jt49_0_i.ce = cen_2m;
-    assign jt49_0_i.addr = ay_addr;  assign jt49_0_i.cs_n = ay_cs_n;  assign jt49_0_i.wr_n = ay_wr_n;
-    assign jt49_0_i.din = ay_din;
-    assign ay_A = jt49_0_o.a;  assign ay_B = jt49_0_o.b;  assign ay_C = jt49_0_o.c;
+    assign ay_0_i.rst    = ~reset_n;
+    assign ay_0_i.ce     = cen_2m;
+    assign ay_0_i.sel    = 1'b1;
+    assign ay_0_i.bdir   = ay_bdir;
+    assign ay_0_i.bc2    = 1'b1;
+    assign ay_0_i.bc1    = ay_bc1;
+    assign ay_0_i.din    = ay_din;
+    assign ay_0_i.ioa_in = 8'd0;
+    assign ay_0_i.iob_in = 8'd0;
+    assign ay_0_i.ym = 1'b0;
 
-    // Identical mix and bias to DragonsLair_CPU.sv so both games present the
-    // same thing to the shared volume chain.
-    wire [9:0] ay_sum = {2'b00, ay_A} + {2'b00, ay_B} + {2'b00, ay_C};
+    // Same bias as DragonsLair_CPU.sv (silence = -12288) so both games present the
+    // same thing to the shared volume chain. Channel A: -4096 off .. 12288 at
+    // level 15, lifted by the off level to 0 .. 16384 (the board's earlier 8-bit
+    // channel level x 64).
+    wire [14:0] ay_a_ac = 15'(ay_0_o.ch_val[15:0] + 16'sd4096);
     // DIAG-REVERT-2026-10-15: original below (one AY channel was too quiet to hear the move beeps)
-    // assign audio = {1'b0, ay_sum, 5'd0} - 16'sd12288;
-    wire [9:0] ay_sum_x4 = {ay_sum[7:0], 2'b00};    // tone A only (<= 255), so x4 cannot overflow
-    assign audio = {1'b0, ay_sum_x4, 5'd0} - 16'sd12288;
+    // assign audio = $signed({2'b00, ay_a_ac[14:1]}) - 16'sd12288;
+    wire signed [16:0] ay_x4 = $signed({1'b0, ay_a_ac, 1'b0}) - 17'sd12288;   // x4: 0 .. 32768, minus the bias
+    assign audio = ay_x4[15:0];
 
     //--------------------------------------------------- 8259 + timer --------
     // MAME models two interrupts: a 60 Hz periodic one whose vector_r returns

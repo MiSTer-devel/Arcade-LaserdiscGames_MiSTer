@@ -1,0 +1,52 @@
+Copyright (C) 2026 Rodimus
+
+ay8910sv: General Instrument AY-3-8910 / AY-3-8912 / AY-3-8913 and Yamaha YM2149 programmable sound generator in
+SystemVerilog, own design from the behaviour of the MAME model.
+
+Upstream attribution
+--------------------
+  rtl/ay8910sv.sv (behaviour, quirks and output tables; the built-in tables are generated from MAME's table code),
+  verify/mame/*, verify/ay8910_ref.h, verify/gen_ref.py, verify/gen_tables.py, verify/ay_tables.cpp
+    derived from : MAME src/devices/sound/ay8910.cpp, ay8910.h (MAME 0.289)
+    authors      : Couriersud (MAME copyright-holder)
+    license      : BSD-3-Clause
+
+  (MAME's file headers name the copyright holder but give no year, so none is stated below.)
+
+  verify/jt49cmp/* is an information-only comparison harness of our own; it compiles jotego's jt49 (GPL-3.0) from a
+  scratch copy made in the build folder at run time. No jt49 code is part of this chip or of this folder.
+
+Everything in this chip folder is distributed under the BSD 3-Clause License below.
+
+BSD 3-Clause License
+--------------------
+
+Copyright (c) 2026 Rodimus
+Copyright (c) Couriersud
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
+IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

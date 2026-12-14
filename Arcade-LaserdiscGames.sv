@@ -816,40 +816,13 @@ assign mcl86_0_i = brd[BRD_MACH3] ? m3_mcl86_0_i : d2_mcl86_0_i;
 
 x86sv_mcl86 mcl86_0 (.clk(CLK_CORE), .i(mcl86_0_i), .o(mcl86_0_o));
 
-// ay_0: Dragon's Lair / Space Ace / Thayer's (jt49_bus, COMP 3'b010)
-chip_pool_pkg::ay_i_t dl_ay_0_i, ay_0_i;
-chip_pool_pkg::ay_o_t ay_0_o;
-assign ay_0_i = dl_ay_0_i;
+// ay_0: AY-3-8910 (ay8910sv). Dragon's Lair / Space Ace / Thayer's (ports A / B read DSW1 / DSW2) and the
+// Dragon's Lair II beep; the two boards are never out of reset together.
+chip_pool_pkg::ay8910_i_t dl_ay_0_i, d2_ay_0_i, ay_0_i;
+chip_pool_pkg::ay8910_o_t ay_0_o;
+assign ay_0_i = brd[BRD_DL2] ? d2_ay_0_i : dl_ay_0_i;
 
-wire [7:0] ay_0_dout, ay_0_a, ay_0_b, ay_0_c, ay_0_iob;
-wire [9:0] ay_0_snd;
-
-jt49_bus #(.COMP(3'b010)) ay_0
-(
-    .rst_n(game_run), .clk(CLK_CORE), .clk_en(ay_0_i.ce), .bdir(ay_0_i.bdir), .bc1(ay_0_i.bc1), .din(ay_0_i.din),
-    .sel(1'b1), .dout(ay_0_dout), .sound(ay_0_snd), .A(ay_0_a), .B(ay_0_b), .C(ay_0_c), .sample(),
-    .IOA_in(ay_0_i.ioa_in), .IOA_out(), .IOB_in(ay_0_i.iob_in), .IOB_out(ay_0_iob)
-);
-
-assign ay_0_o.dout = ay_0_dout;  assign ay_0_o.a = ay_0_a;  assign ay_0_o.b = ay_0_b;  assign ay_0_o.c = ay_0_c;
-assign ay_0_o.iob_out = ay_0_iob;  assign ay_0_o.sound = ay_0_snd;
-
-// jt49_0: Dragon's Lair II move beep (jt49 register core, COMP 3'b010)
-chip_pool_pkg::jt49_i_t d2_jt49_0_i, jt49_0_i;
-chip_pool_pkg::jt49_o_t jt49_0_o;
-assign jt49_0_i = d2_jt49_0_i;
-
-wire [7:0] jt49_0_a, jt49_0_b, jt49_0_c;
-
-jt49 #(.COMP(3'b010)) jt49_0
-(
-    .rst_n(jt49_0_i.rst_n), .clk(CLK_CORE), .clk_en(jt49_0_i.ce), .sel(1'b1),
-    .addr(jt49_0_i.addr), .cs_n(jt49_0_i.cs_n), .wr_n(jt49_0_i.wr_n), .din(jt49_0_i.din),
-    .dout(), .sound(), .A(jt49_0_a), .B(jt49_0_b), .C(jt49_0_c), .sample(),
-    .IOA_in(8'd0), .IOA_out(), .IOB_in(8'd0), .IOB_out()
-);
-
-assign jt49_0_o.a = jt49_0_a;  assign jt49_0_o.b = jt49_0_b;  assign jt49_0_o.c = jt49_0_c;
+ay8910sv_fleet #(.PORTA_PINS(1'b1), .PORTB_PINS(1'b1)) ay_0 (.clk(CLK_CORE), .i(ay_0_i), .o(ay_0_o));
 
 // t400_0: Thayer's Quest COP421 (T400 t400_core + its power-on reset; on the Dragon's Lair CPU board)
 chip_pool_pkg::t400_i_t dl_t400_0_i, t400_0_i;
@@ -883,7 +856,7 @@ assign t400_0_o.io_d = t400_0_d;        assign t400_0_o.io_d_en = t400_0_d_en;  
 assign t400_0_o.io_g_en = t400_0_g_en;  assign t400_0_o.so = t400_0_so;         assign t400_0_o.so_en = t400_0_so_en;
 assign t400_0_o.sk = t400_0_sk;         assign t400_0_o.sk_en = t400_0_sk_en;
 
-// sn76489_0: Super Don (jt89)
+// sn76489_0: Super Don (sn76489sv, SN76496)
 chip_pool_pkg::sn76489_i_t sd_sn76489_0_i, sn76489_0_i;
 chip_pool_pkg::sn76489_o_t sn76489_0_o;
 assign sn76489_0_i = sd_sn76489_0_i;
@@ -891,9 +864,9 @@ assign sn76489_0_i = sd_sn76489_0_i;
 wire signed [10:0] sn76489_0_snd;
 wire               sn76489_0_rdy;
 
-jt89 sn76489_0
+sn76489sv #(.VARIANT(2)) sn76489_0                   // SN76496 (Super Don); unipolar 0..1020, the board AC-couples
 (
-    .rst(sn76489_0_i.rst), .clk(CLK_CORE), .clk_en(sn76489_0_i.ce),
+    .rst(sn76489_0_i.rst), .clk(CLK_CORE), .ce(sn76489_0_i.ce),
     .wr_n(sn76489_0_i.wr_n), .cs_n(sn76489_0_i.cs_n), .din(sn76489_0_i.din),
     .sound(sn76489_0_snd), .ready(sn76489_0_rdy)
 );
@@ -1319,7 +1292,7 @@ DragonsLair2 #(.CLK_HZ(CORE_CLK_HZ)) dl2_inst
 	.dbg_addr(), .dbg_type(), .dbg_halt(),
 
 	// shared chip pool
-	.mcl86_0_i(d2_mcl86_0_i), .mcl86_0_o(mcl86_0_o), .jt49_0_i(d2_jt49_0_i), .jt49_0_o(jt49_0_o)
+	.mcl86_0_i(d2_mcl86_0_i), .mcl86_0_o(mcl86_0_o), .ay_0_i(d2_ay_0_i), .ay_0_o(ay_0_o)
 );
 
 // DIAG-REVERT-2026-10-15: original block below (DL2's main RAM in DDR)

@@ -266,7 +266,14 @@ module SuperDon
     wire signed [10:0] sn_snd;
     assign sn76489_0_i.rst = ~reset;  assign sn76489_0_i.ce = sn_ce;
     assign sn76489_0_i.wr_n = sn_wr_n;  assign sn76489_0_i.cs_n = 1'b0;  assign sn76489_0_i.din = sn_din;
-    assign sn_snd = sn76489_0_o.sound;
+    // sn76489sv: unipolar 0..1020 -> DC removed (dc_block, clk / 1024) -> x2 = the +-1020 swing of the mix
+    reg  [9:0] sn_dcdiv = 10'd0;
+    always @(posedge clk_sys) sn_dcdiv <= sn_dcdiv + 10'd1;
+    wire signed [11:0] sn_ac;
+    dc_block #(.DW(12), .K(10), .UNS(1)) sn_dcrm(.clk(clk_sys), .cen(sn_dcdiv == 10'd0), .rst(~reset),
+                                                  .din({1'b0, sn76489_0_o.sound}), .dout(sn_ac));
+    wire signed [12:0] sn_x2 = {sn_ac, 1'b0};
+    assign sn_snd = (sn_x2 > 13'sd1023) ? 11'sd1023 : (sn_x2 < -13'sd1024) ? -11'sd1024 : sn_x2[10:0];
     wire signed [15:0] sn_out = {sn_snd, 5'd0};
     assign sound_l = sn_out;
     assign sound_r = sn_out;
